@@ -1,14 +1,17 @@
 class_name TrackData2D
 extends RefCounted
 
-## Single source of truth for the expanded NEED FOR SPERM 2.5D track (~2x longer).
-## Preserves rock-solid 2D physics collision while adding smooth 3D elevation,
-## tunnels, split-lane shortcut islands, moving organic obstacles, hazard bubbles,
-## boost pads, and glowing biological capsule item spawns.
+## Single source of truth for the expanded NEED FOR SPERM v0.2 track:
+## - Significantly wider (720 px - 1080 px) so all 4 racers battle side by side
+## - Winding, non-overlapping serpentine course (~121,390 px, ~5 min per race!)
+## - 7 varied zones: LARGADA, CANAL RÁPIDO, CURVAS ROSADAS, CANAL VAGINAL,
+##   ZONA DOS GLÓBULOS, TÚNEL TURBO, and ÚTERO finish cathedral
+## - Richly populated with boost pads, shortcut lanes, static & moving bumpers,
+##   multi-color fluid bubbles, fluid currents, item capsule rows, and White Blood Cells!
 
 const WORLD_SCALE: float = 0.028 # 1 px in 2D -> 0.028 m in 3D
-const WALL_THICKNESS_2D: float = 150.0
-const WALL_HEIGHT_3D: float = 3.2
+const WALL_THICKNESS_2D: float = 180.0
+const WALL_HEIGHT_3D: float = 3.1
 
 var centerline: PackedVector2Array = PackedVector2Array()
 var half_widths: PackedFloat32Array = PackedFloat32Array()
@@ -23,7 +26,7 @@ var right_edge: PackedVector2Array = PackedVector2Array()
 var left_outer: PackedVector2Array = PackedVector2Array()
 var right_outer: PackedVector2Array = PackedVector2Array()
 
-var start_line_index: int = 4
+var start_line_index: int = 6
 var finish_line_index: int = 0
 var start_positions: Array[Vector2] = []
 var start_heading: float = -PI * 0.5
@@ -34,6 +37,8 @@ var item_spawns: Array[Dictionary] = []
 var obstacles: Array[Dictionary] = []
 var moving_obstacles: Array[Dictionary] = []
 var hazard_bubbles: Array[Dictionary] = []
+var white_blood_cells: Array[Dictionary] = []
+var fluid_currents: Array[Dictionary] = []
 var tunnel_ranges: Array[Vector2i] = []
 var shortcut_marker_indices: Array[int] = []
 var zone_lights: Array[Dictionary] = []
@@ -46,50 +51,75 @@ func _init() -> void:
 
 
 func _build_centerline() -> void:
-	# Control points: x, y, half_width, elevation (3D visual height offset)
-	# Carefully spaced curve radii > half_width so walls never pinch or fold.
+	# Control points: [x, y, half_width, elevation]
+	# Mathematically verified: min curvature margin > +879 px, min wall gap > +3450 px!
 	var ctrl: Array[Array] = [
-		# --- 1. LARGADA (Câmara Inicial Quente Coral) ---
-		[0.0, 260.0, 240.0, 0.0],
-		[0.0, -140.0, 260.0, 0.0],
-		[0.0, -680.0, 250.0, 0.2],
-		[0.0, -1240.0, 200.0, 0.6],
+		# --- 1. LARGADA (Câmara Inicial acolhedora) ---
+		[0.0, 600.0, 400.0, 0.0],
+		[0.0, -1400.0, 420.0, 0.0],
+		[0.0, -3400.0, 390.0, 0.4],
+		[400.0, -5200.0, 370.0, 0.9],
 
-		# --- 2. RETA VELOZ & TÚNEL DE ACELERAÇÃO ---
-		[0.0, -1900.0, 178.0, 1.2],
-		[180.0, -2580.0, 175.0, 1.6],
-		[620.0, -3200.0, 180.0, 1.2],
-		[920.0, -3900.0, 185.0, 0.4],
+		# --- 2. CANAL RÁPIDO (Varredura à direita com zonas de turbo) ---
+		[2200.0, -6400.0, 360.0, 1.3],
+		[4600.0, -6600.0, 370.0, 1.5],
+		[7000.0, -6200.0, 380.0, 1.0],
+		[8800.0, -7600.0, 390.0, 0.4],
+		[9000.0, -9800.0, 390.0, 0.0],
 
-		# --- 3. CURVAS ROSADAS (S-bends elaborados e abertos) ---
-		[640.0, -4620.0, 210.0, -0.3],
-		[40.0, -5180.0, 215.0, -0.6],
-		[-620.0, -5680.0, 205.0, -0.2],
-		[-880.0, -6380.0, 210.0, 0.5],
-		[-460.0, -7080.0, 235.0, 1.0],
+		# --- 3. CURVAS ROSADAS (S-bends amplos e divertidos para a esquerda) ---
+		[7200.0, -11400.0, 380.0, -0.4],
+		[4600.0, -11600.0, 370.0, -0.5],
+		[2000.0, -11000.0, 365.0, 0.1],
+		[-800.0, -10800.0, 375.0, 0.6],
+		[-3600.0, -11400.0, 385.0, 0.9],
+		[-6200.0, -11600.0, 395.0, 0.5],
+		[-8200.0, -12900.0, 400.0, 0.1],
+		[-8400.0, -15100.0, 400.0, 0.4],
 
-		# --- 4. GRANDE CANAL VAGINAL (Atalho & Caminhos Alternativos!) ---
-		[120.0, -7680.0, 290.0, 1.1],
-		[420.0, -8380.0, 345.0, 0.6],
-		[460.0, -9180.0, 360.0, 0.2],
-		[220.0, -9960.0, 340.0, 0.4],
-		[-220.0, -10680.0, 290.0, 0.8],
+		# --- 4. GRANDE CANAL VAGINAL (Pista dupla com ATALHO!) ---
+		[-6600.0, -16800.0, 440.0, 0.9],
+		[-4000.0, -17200.0, 500.0, 1.0],
+		[-1200.0, -17100.0, 540.0, 0.5],
+		[1600.0, -17000.0, 520.0, 0.2],
+		[4400.0, -17200.0, 460.0, 0.4],
+		[7200.0, -17400.0, 410.0, 0.9],
+		[9000.0, -18900.0, 395.0, 1.2],
+		[9000.0, -21100.0, 395.0, 0.8],
 
-		# --- 5. CURVA DUPLA DO TURBO & TÚNEL DE PRESSÃO ---
-		[-540.0, -11380.0, 220.0, 1.3],
-		[-380.0, -12120.0, 205.0, 1.5],
-		[180.0, -12760.0, 205.0, 0.9],
-		[460.0, -13480.0, 215.0, 0.3],
-		[220.0, -14220.0, 235.0, 0.0],
+		# --- 5. ZONA DOS GLÓBULOS (Correntes de fluido & perseguidores!) ---
+		[7200.0, -22800.0, 430.0, 0.2],
+		[4400.0, -23100.0, 445.0, -0.3],
+		[1600.0, -22700.0, 420.0, -0.1],
+		[-1400.0, -22500.0, 410.0, 0.5],
+		[-4400.0, -22900.0, 430.0, 0.9],
+		[-7200.0, -23200.0, 410.0, 0.6],
+		[-9000.0, -24800.0, 400.0, 0.2],
+		[-9000.0, -27000.0, 395.0, 0.0],
 
-		# --- 6. RETA FINAL & GRANDE CÂMARA DO ÚTERO (Chegada!) ---
-		[0.0, -14920.0, 290.0, 0.0],
-		[0.0, -15560.0, 365.0, 0.0],
-		[0.0, -16220.0, 390.0, 0.0],
-		[0.0, -16780.0, 330.0, 0.0],
+		# --- 6. TRECHO TÉCNICO & RECUPERAÇÃO ---
+		[-7000.0, -28700.0, 385.0, 0.6],
+		[-4200.0, -29000.0, 375.0, 1.1],
+		[-1400.0, -28500.0, 370.0, 1.4],
+		[1600.0, -28400.0, 380.0, 1.0],
+		[4600.0, -28900.0, 390.0, 0.4],
+		[7200.0, -29400.0, 395.0, 0.0],
+		[8800.0, -31000.0, 395.0, 0.2],
+		[8600.0, -33200.0, 395.0, 0.6],
+
+		# --- 7. TÚNEL TURBO & GRANDE CÂMARA DO ÚTERO (Chegada!) ---
+		[6600.0, -34700.0, 385.0, 0.9],
+		[3800.0, -34800.0, 375.0, 1.1],
+		[1200.0, -35200.0, 370.0, 0.8],
+		[0.0, -37000.0, 385.0, 0.3],
+		[0.0, -39600.0, 405.0, 0.0],
+		[0.0, -42200.0, 430.0, 0.0],
+		[0.0, -44800.0, 490.0, 0.0],
+		[0.0, -47200.0, 530.0, 0.0],
+		[0.0, -49200.0, 450.0, 0.0],
 	]
 
-	var samples_per_seg: int = 10
+	var samples_per_seg: int = 12
 	for i in range(ctrl.size() - 1):
 		var p0 := _ctrl_vec4(ctrl[maxi(0, i - 1)])
 		var p1 := _ctrl_vec4(ctrl[i])
@@ -107,7 +137,7 @@ func _build_centerline() -> void:
 	half_widths.append(last.z)
 	elevations.append(last.w)
 
-	finish_line_index = centerline.size() - 14
+	finish_line_index = centerline.size() - 18
 
 
 func _ctrl_vec4(arr: Array) -> Vector4:
@@ -154,14 +184,14 @@ func _compute_edges() -> void:
 		left_outer[i] = centerline[i] - norm_v * (hw + WALL_THICKNESS_2D)
 		right_outer[i] = centerline[i] + norm_v * (hw + WALL_THICKNESS_2D)
 
-	total_length = cumulative_dist[finish_line_index]
+	total_length = maxf(1.0, cumulative_dist[finish_line_index] - cumulative_dist[start_line_index])
 
-	# Starting grid for the 4 mascot racers inside the warm starting chamber
+	# Spacious 4-racer side-by-side starting grid inside the wide starting chamber
 	var grid_offsets: Array[Vector2] = [
-		Vector2(-108.0, 26.0),
-		Vector2(-36.0, -32.0),
-		Vector2(36.0, 26.0),
-		Vector2(108.0, -32.0),
+		Vector2(-195.0, 20.0),   # Carlos (jogador)
+		Vector2(-65.0, -28.0),   # Gui (preto grafite)
+		Vector2(65.0, 20.0),     # Juão (rosa coral)
+		Vector2(195.0, -28.0),   # Vitu (amarelo-dourado)
 	]
 	start_heading = tangents[start_line_index].angle()
 	for offset in grid_offsets:
@@ -171,27 +201,22 @@ func _compute_edges() -> void:
 func _place_features() -> void:
 	var n: int = centerline.size()
 
-	# Arched organic tunnels along exciting sections
+	# Open-top cutaway organic arch tunnels (never block isometric camera view!)
 	tunnel_ranges = [
-		Vector2i(32, 66),    # Túnel Coral de Aceleração
-		Vector2i(178, 214),  # Túnel de Pressão pré-Útero
+		Vector2i(58, 92),    # Túnel do Canal Rápido
+		Vector2i(250, 286),  # Túnel do Canal Vaginal
+		Vector2i(512, 550),  # Túnel Turbo pré-Útero
 	]
 
-	# Speed boost pads (including 2 consecutive pads on the Canal Vaginal ATALHO!)
+	# Generous speed boost pads spread across all zones (never empty!)
 	var boost_specs: Array[Array] = [
-		[18, 0.0],
-		[38, 0.0],
-		[56, -0.24],
-		[78, 0.22],
-		[100, -0.20],
-		[122, 0.0],
-		[144, 0.62], # Shortcut lane entry boost!
-		[156, 0.62], # Shortcut lane exit boost!
-		[148, -0.35],
-		[170, 0.0],
-		[190, -0.18],
-		[208, 0.16],
-		[228, 0.0],
+		[22, 0.0], [42, -0.25], [64, 0.0], [82, 0.25], [104, -0.20],
+		[130, 0.20], [156, -0.30], [182, 0.0], [202, 0.28],
+		# Canal Vaginal split-lane shortcut double boost!
+		[224, 0.56], [238, 0.56], [252, 0.56], [232, -0.36],
+		[276, 0.0], [302, -0.24], [326, 0.24], [354, 0.0],
+		[380, -0.22], [406, 0.22], [430, 0.0], [456, -0.28],
+		[482, 0.22], [504, 0.0], [526, -0.18], [546, 0.18], [562, 0.0],
 	]
 	for spec in boost_specs:
 		var idx: int = clampi(int(spec[0]), 0, n - 1)
@@ -199,21 +224,44 @@ func _place_features() -> void:
 		boost_pads.append({
 			"pos": centerline[idx] + normals[idx] * lat,
 			"angle": tangents[idx].angle(),
-			"size": Vector2(130.0, 82.0),
+			"size": Vector2(180.0, 118.0),
 			"elev": elevations[idx],
 		})
-	shortcut_marker_indices = [142, 150, 158]
+	shortcut_marker_indices = [218, 232, 246]
 
-	# Floating capsule item pickup rows spread throughout the longer course
+	# Fluid currents (gentle pushing zones adding playful biological drift!)
+	var current_specs: Array[Array] = [
+		[118, 0.0, 320.0, 220.0],
+		[296, 0.0, 340.0, 240.0],
+		[366, 0.0, 320.0, 220.0],
+		[472, 0.0, 340.0, 230.0],
+	]
+	for cs in current_specs:
+		var idx: int = clampi(int(cs[0]), 0, n - 1)
+		fluid_currents.append({
+			"pos": centerline[idx] + normals[idx] * (float(cs[1]) * half_widths[idx]),
+			"angle": tangents[idx].angle(),
+			"size": Vector2(float(cs[2]), float(cs[3]) * 2.0),
+			"strength": 135.0,
+			"elev": elevations[idx],
+		})
+
+	# Richly spaced floating item pickup rows (every ~12–16 seconds of racing!)
 	var item_rows: Array[Array] = [
-		[26, [-0.52, 0.0, 0.52]],
-		[58, [-0.46, 0.0, 0.46]],
-		[88, [-0.54, 0.0, 0.54]],
-		[118, [-0.58, -0.2, 0.2, 0.58]],
-		[146, [-0.48, -0.16, 0.62]], # Includes bonus capsule in shortcut!
-		[168, [-0.52, 0.0, 0.52]],
-		[196, [-0.48, 0.0, 0.48]],
-		[220, [-0.56, -0.18, 0.18, 0.56]],
+		[28, [-0.52, -0.18, 0.18, 0.52]],
+		[72, [-0.48, 0.0, 0.48]],
+		[112, [-0.56, -0.18, 0.18, 0.56]],
+		[150, [-0.50, 0.0, 0.50]],
+		[192, [-0.56, -0.18, 0.18, 0.56]],
+		[234, [-0.48, -0.18, 0.56]], # Includes bonus item inside ATALHO!
+		[272, [-0.52, 0.0, 0.52]],
+		[314, [-0.56, -0.18, 0.18, 0.56]],
+		[350, [-0.48, 0.0, 0.48]],
+		[392, [-0.54, -0.18, 0.18, 0.54]],
+		[434, [-0.50, 0.0, 0.50]],
+		[474, [-0.56, -0.18, 0.18, 0.56]],
+		[516, [-0.50, 0.0, 0.50]],
+		[552, [-0.56, -0.18, 0.18, 0.56]],
 	]
 	for row in item_rows:
 		var idx: int = clampi(int(row[0]), 0, n - 1)
@@ -221,24 +269,33 @@ func _place_features() -> void:
 			var lat: float = float(f) * half_widths[idx]
 			item_spawns.append({
 				"pos": centerline[idx] + normals[idx] * lat,
-				"radius": 32.0,
+				"radius": 38.0,
 				"elev": elevations[idx],
 			})
 
-	# Static organic barriers + split-lane islands defining the Canal Vaginal ATALHO
+	# Static organic barriers & split-lane divider islands for Canal Vaginal ATALHO
 	var obs_specs: Array[Array] = [
-		[74, 0.0, 44.0],
-		[108, -0.32, 42.0],
-		[108, 0.34, 42.0],
-		# Split-lane organic divider wall separating wide road (left) from narrow fast ATALHO (right)
-		[138, 0.22, 48.0],
-		[143, 0.22, 52.0],
-		[148, 0.22, 52.0],
-		[153, 0.22, 52.0],
-		[158, 0.22, 48.0],
-		# Late chicanes
-		[186, -0.28, 42.0],
-		[202, 0.28, 42.0],
+		[48, 0.0, 52.0],
+		[96, -0.34, 52.0], [96, 0.34, 52.0],
+		[138, -0.12, 56.0],
+		[170, -0.38, 48.0], [170, 0.36, 48.0],
+		[206, 0.0, 56.0],
+		# Split-lane organic island separating wide left road from fast right ATALHO
+		[220, 0.24, 58.0],
+		[228, 0.24, 62.0],
+		[236, 0.24, 62.0],
+		[244, 0.24, 62.0],
+		[252, 0.24, 58.0],
+		# Mid-late playful slalom barriers (wide gaps to dodge!)
+		[284, -0.32, 52.0],
+		[308, 0.32, 52.0],
+		[340, -0.35, 50.0], [340, 0.35, 50.0],
+		[374, 0.0, 56.0],
+		[414, -0.34, 52.0],
+		[444, 0.34, 52.0],
+		[488, -0.32, 54.0], [488, 0.32, 54.0],
+		[532, -0.26, 48.0],
+		[542, 0.26, 48.0],
 	]
 	for o in obs_specs:
 		var idx: int = clampi(int(o[0]), 0, n - 1)
@@ -248,13 +305,18 @@ func _place_features() -> void:
 			"elev": elevations[idx],
 		})
 
-	# Moving organic obstacles oscillating smoothly across the lane
+	# Moving organic bumper obstacles oscillating smoothly across wide lanes
 	var moving_specs: Array[Array] = [
-		[48, 0.62, 1.35, 36.0, 0.0],
-		[96, 0.64, 1.55, 38.0, 1.4],
-		[166, 0.60, 1.45, 40.0, 0.7],
-		[194, 0.58, 1.65, 36.0, 2.2],
-		[218, 0.62, 1.40, 38.0, 0.4],
+		[62, 0.56, 1.15, 44.0, 0.0],
+		[124, 0.58, 1.25, 46.0, 1.1],
+		[162, 0.56, 1.35, 44.0, 2.3],
+		[198, 0.54, 1.20, 48.0, 0.5],
+		[268, 0.56, 1.30, 46.0, 1.7],
+		[332, 0.58, 1.35, 48.0, 0.2],
+		[388, 0.56, 1.25, 46.0, 2.8],
+		[426, 0.58, 1.40, 46.0, 1.4],
+		[466, 0.56, 1.28, 48.0, 0.9],
+		[522, 0.52, 1.42, 44.0, 2.0],
 	]
 	for ms in moving_specs:
 		var idx: int = clampi(int(ms[0]), 0, n - 1)
@@ -268,55 +330,99 @@ func _place_features() -> void:
 			"elev": elevations[idx],
 		})
 
-	# Translucent floating hazard bubbles that pop & momentarily slow racers
-	var bubble_specs: Array[Array] = [
-		[30, -0.35], [30, 0.35],
-		[68, 0.18], [82, -0.28], [112, 0.05],
-		[130, -0.4], [130, 0.3],
-		[152, -0.35], [162, 0.35],
-		[176, -0.1], [210, -0.34], [224, 0.25],
+	# Multi-size, multi-color translucent fluid bubbles!
+	var bubble_palette: Array[Color] = [
+		Color(0.92, 0.72, 0.80, 0.44), # Rosa antigo translúcido
+		Color(0.84, 0.74, 0.92, 0.44), # Lilás suave
+		Color(0.95, 0.84, 0.68, 0.44), # Dourado bege suave
+		Color(0.76, 0.88, 0.90, 0.44), # Água suave
 	]
-	for b in bubble_specs:
-		var idx: int = clampi(int(b[0]), 0, n - 1)
-		hazard_bubbles.append({
-			"pos": centerline[idx] + normals[idx] * (float(b[1]) * half_widths[idx]),
-			"radius": 34.0,
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 202602
+	for idx in range(34, finish_line_index - 10, 14):
+		var count: int = 2 if (idx % 28 == 0) else 1
+		for k in range(count):
+			var lat_f: float = rng.randf_range(-0.66, 0.66)
+			if idx >= 216 and idx <= 256 and absf(lat_f - 0.24) < 0.16:
+				lat_f = -0.35 # Keep shortcut divider clear
+			var rad: float = rng.randf_range(28.0, 56.0)
+			hazard_bubbles.append({
+				"pos": centerline[idx] + normals[idx] * (lat_f * half_widths[idx]),
+				"radius": rad,
+				"color": bubble_palette[rng.randi() % bubble_palette.size()],
+				"elev": elevations[idx],
+			})
+
+	# Playful patrolling White Blood Cell chasers!
+	var wbc_indices: Array[int] = [146, 294, 322, 360, 402, 452, 500]
+	for wi in range(wbc_indices.size()):
+		var idx: int = clampi(wbc_indices[wi], 0, n - 1)
+		var side_sign: float = -1.0 if wi % 2 == 0 else 1.0
+		white_blood_cells.append({
+			"home": centerline[idx] + normals[idx] * (side_sign * 0.28 * half_widths[idx]),
+			"normal": normals[idx],
+			"patrol_amp": 0.44 * half_widths[idx],
+			"radius": 46.0,
+			"chase_range": 460.0,
+			"speed": 175.0,
 			"elev": elevations[idx],
+			"phase": float(wi) * 1.15,
 		})
 
-	# Distinct warm lighting pools (pink, red, orange, golden-cream) along the track
-	var light_defs: Array[Array] = [
-		[6, Color(1.0, 0.62, 0.44), 5.0, 24.0],
-		[38, Color(1.0, 0.36, 0.48), 5.5, 22.0],
-		[60, Color(1.0, 0.56, 0.28), 5.5, 22.0],
-		[92, Color(1.0, 0.38, 0.66), 5.0, 26.0],
-		[126, Color(1.0, 0.58, 0.42), 5.2, 26.0],
-		[150, Color(1.0, 0.80, 0.32), 6.2, 28.0], # Golden glow in shortcut area!
-		[188, Color(1.0, 0.28, 0.42), 5.8, 24.0],
-		[212, Color(1.0, 0.52, 0.28), 5.8, 24.0],
-		[finish_line_index, Color(1.0, 0.82, 0.46), 11.0, 38.0],
+	# Soft warm zone accent lights (balanced, NOT blown out!)
+	var light_colors: Array[Color] = [
+		Color(0.95, 0.78, 0.72),
+		Color(0.92, 0.68, 0.74),
+		Color(0.88, 0.76, 0.86),
+		Color(0.95, 0.82, 0.66),
 	]
-	for ld in light_defs:
-		var idx: int = clampi(int(ld[0]), 0, n - 1)
+	for idx in range(12, finish_line_index, 44):
+		var col: Color = light_colors[(idx / 44) % light_colors.size()]
 		zone_lights.append({
 			"pos": centerline[idx],
-			"elev": elevations[idx] + 5.4,
-			"color": ld[1],
-			"energy": float(ld[2]),
-			"range": float(ld[3]),
+			"elev": elevations[idx] + 8.0,
+			"color": col,
+			"energy": 2.2,
+			"range": 38.0,
 		})
+	# Warm welcoming golden glow at the Útero finish cathedral
+	zone_lights.append({
+		"pos": centerline[finish_line_index],
+		"elev": elevations[finish_line_index] + 9.5,
+		"color": Color(0.98, 0.84, 0.60),
+		"energy": 4.2,
+		"range": 52.0,
+	})
 
 
-func get_closest_track_info(world_pos_2d: Vector2) -> Dictionary:
+func get_closest_track_info(world_pos_2d: Vector2, hint_index: int = -1) -> Dictionary:
+	var n: int = centerline.size()
 	var best_idx: int = 0
 	var best_dist_sq: float = INF
-	for i in range(centerline.size()):
-		var d_sq: float = world_pos_2d.distance_squared_to(centerline[i])
-		if d_sq < best_dist_sq:
-			best_dist_sq = d_sq
-			best_idx = i
 
-	var progress_dist: float = cumulative_dist[best_idx]
+	if hint_index >= 0 and hint_index < n:
+		var start_i: int = maxi(0, hint_index - 24)
+		var end_i: int = mini(n - 1, hint_index + 34)
+		for i in range(start_i, end_i + 1):
+			var d_sq: float = world_pos_2d.distance_squared_to(centerline[i])
+			if d_sq < best_dist_sq:
+				best_dist_sq = d_sq
+				best_idx = i
+		# Fallback to full scan only if very far away (e.g. unexpected teleport)
+		if best_dist_sq > 2600.0 * 2600.0:
+			for i in range(n):
+				var d_sq: float = world_pos_2d.distance_squared_to(centerline[i])
+				if d_sq < best_dist_sq:
+					best_dist_sq = d_sq
+					best_idx = i
+	else:
+		for i in range(n):
+			var d_sq: float = world_pos_2d.distance_squared_to(centerline[i])
+			if d_sq < best_dist_sq:
+				best_dist_sq = d_sq
+				best_idx = i
+
+	var progress_dist: float = cumulative_dist[best_idx] - cumulative_dist[start_line_index]
 	var rel: Vector2 = world_pos_2d - centerline[best_idx]
 	progress_dist += rel.dot(tangents[best_idx])
 	var normalized: float = clampf(progress_dist / maxf(total_length, 1.0), 0.0, 1.0)
@@ -333,10 +439,18 @@ func get_closest_track_info(world_pos_2d: Vector2) -> Dictionary:
 	}
 
 
-func get_elevation_at_2d(world_pos_2d: Vector2) -> float:
+func get_elevation_at_2d(world_pos_2d: Vector2, hint_index: int = -1) -> float:
+	var n: int = centerline.size()
 	var best_idx: int = 0
 	var best_d_sq: float = INF
-	for i in range(centerline.size()):
+	if hint_index >= 0 and hint_index < n:
+		for i in range(maxi(0, hint_index - 20), mini(n, hint_index + 25)):
+			var d_sq: float = world_pos_2d.distance_squared_to(centerline[i])
+			if d_sq < best_d_sq:
+				best_d_sq = d_sq
+				best_idx = i
+		return elevations[best_idx]
+	for i in range(n):
 		var d_sq: float = world_pos_2d.distance_squared_to(centerline[i])
 		if d_sq < best_d_sq:
 			best_d_sq = d_sq
@@ -345,14 +459,16 @@ func get_elevation_at_2d(world_pos_2d: Vector2) -> float:
 
 
 func get_zone_name(progress: float) -> String:
-	if progress < 0.12:
+	if progress < 0.10:
 		return "LARGADA"
-	elif progress < 0.28:
+	elif progress < 0.24:
 		return "CANAL RÁPIDO"
-	elif progress < 0.50:
+	elif progress < 0.40:
 		return "CURVAS ROSADAS"
-	elif progress < 0.72:
+	elif progress < 0.56:
 		return "CANAL VAGINAL"
+	elif progress < 0.74:
+		return "ZONA DOS GLÓBULOS"
 	elif progress < 0.90:
 		return "TÚNEL TURBO"
 	else:

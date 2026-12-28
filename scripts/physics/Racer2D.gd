@@ -1,9 +1,11 @@
 class_name Racer2D
 extends CharacterBody2D
 
-## Upgraded 2D arcade physics racer with realistic KM/H mapping, drift boost ("Tsão"),
-## 4 expressive mascot personalities, 4 fanciful contraceptive items (Camisinha,
-## Espermicida, Pílula do Dia Seguinte, and rare DIU), slow debuff, and celebration state.
+## Arcade 2D physics racer for NEED FOR SPERM v0.2:
+## - Calibrated speed (~415 px/s = 120 KM/H, ~172 KM/H w/ turbo) for exciting ~5 min races!
+## - O(1) track-index hint tracking (no skipping across serpentine curves!)
+## - Fluid current support, drift boost ("Tsão"), 4 official items, victory & defeat states
+## - Smarter AI that dodges static barriers, moving bumpers, and White Blood Cells!
 
 signal item_slots_changed(slots: Array[int], selected_index: int, action_kind: String, slot_index: int)
 signal item_used(racer: Racer2D, item_id: int)
@@ -11,31 +13,31 @@ signal bump_occurred(world_pos: Vector2, intensity: float)
 signal boost_state_changed(is_boosting: bool)
 signal status_message(text: String, color: Color)
 
-@export var racer_name: String = "VOCÊ"
-@export var personality_id: int = 0 # 0=Protagonista, 1=Engraçado, 2=Competitiva, 3=Rival Malicioso
+@export var racer_name: String = "CARLOS"
+@export var personality_id: int = 0 # 0=Carlos(Confiante), 1=Gui(Provocador), 2=Juão(Engraçado), 3=Vitu(Malicioso)
 @export var is_player: bool = false
-@export var accent_color: Color = Color(1.0, 0.42, 0.72, 1.0)
-@export var body_tint: Color = Color(0.99, 0.98, 1.0, 1.0)
-@export var eye_color: Color = Color(0.32, 0.72, 1.0, 1.0)
+@export var accent_color: Color = Color(0.74, 0.80, 0.92, 1.0)
+@export var body_tint: Color = Color(0.90, 0.89, 0.92, 1.0)
+@export var eye_color: Color = Color(0.32, 0.72, 0.96, 1.0)
 
-# Arcade racing physics tuning (calibrated to authentic KM/H!)
-const MAX_SPEED: float = 560.0       # ~120 KM/H normal top speed
-const BOOST_BONUS_SPEED: float = 250.0 # ~174 KM/H with Tsão turbo
-const REVERSE_MAX_SPEED: float = 220.0
-const KMH_SCALE: float = 0.2143      # 560 px/s -> 120 KM/H
-const ACCEL: float = 780.0
-const BRAKE_DECEL: float = 960.0
-const COAST_DRAG: float = 340.0
-const STEER_SPEED: float = 2.85
-const DRIFT_STEER_MULT: float = 1.44
-const LATERAL_GRIP: float = 8.4
-const DRIFT_LATERAL_GRIP: float = 2.55
-const RACER_RADIUS: float = 23.0
+# Calibrated arcade racing physics (~5 min over the 121,390 px serpentine course!)
+const MAX_SPEED: float = 415.0         # Displays as 120 KM/H normal top speed
+const BOOST_BONUS_SPEED: float = 180.0 # Displays as ~172 KM/H with Tsão turbo
+const REVERSE_MAX_SPEED: float = 180.0
+const KMH_SCALE: float = 0.2892        # 415 px/s -> 120 KM/H
+const ACCEL: float = 640.0
+const BRAKE_DECEL: float = 820.0
+const COAST_DRAG: float = 290.0
+const STEER_SPEED: float = 2.65
+const DRIFT_STEER_MULT: float = 1.42
+const LATERAL_GRIP: float = 7.8
+const DRIFT_LATERAL_GRIP: float = 2.45
+const RACER_RADIUS: float = 26.0
 
 # Turbo ("Tsão") stamina tuning
 const MAX_TSAO: float = 100.0
-const TSAO_DRAIN_RATE: float = 31.0
-const TSAO_REGEN_RATE: float = 13.5
+const TSAO_DRAIN_RATE: float = 30.0
+const TSAO_REGEN_RATE: float = 13.0
 const TSAO_DRIFT_REGEN_MULT: float = 2.6
 
 # Runtime racing state
@@ -47,6 +49,7 @@ var throttle_input: float = 0.0
 var is_drifting: bool = false
 var is_boosting: bool = false
 var is_winner: bool = false
+var is_defeated: bool = false
 var tsao: float = 100.0
 var current_elevation: float = 0.0
 
@@ -71,11 +74,13 @@ var current_zone: String = "LARGADA"
 var finished: bool = false
 var finish_time: float = 0.0
 var can_move: bool = false
+var _last_track_index: int = 6
 
-# AI settings
+# AI settings & external hazard queries
 var track_data: TrackData2D
+var dynamic_hazard_provider: Callable = Callable()
 var ai_lane_offset: float = 0.0
-var ai_skill: float = 0.92
+var ai_skill: float = 0.94
 var ai_item_delay: float = 0.0
 var ai_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -101,14 +106,15 @@ func setup(
 	eye_color = iris_col
 	personality_id = personality
 	rotation = heading
+	_last_track_index = data.start_line_index
 
 	collision_layer = 2
 	collision_mask = 1 | 2
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 
 	ai_rng.randomize()
-	ai_lane_offset = ai_rng.randf_range(-0.36, 0.36)
-	ai_skill = ai_rng.randf_range(0.84, 0.98)
+	ai_lane_offset = ai_rng.randf_range(-0.42, 0.42)
+	ai_skill = ai_rng.randf_range(0.88, 0.99)
 
 	if get_child_count() == 0:
 		var cs := CollisionShape2D.new()
@@ -128,18 +134,18 @@ func _physics_process(delta: float) -> void:
 	var want_drift: bool = false
 	var want_boost: bool = false
 
-	if not can_move or finished:
+	if not can_move or finished or is_defeated:
 		throttle = 0.0
 		steer_input = 0.0
 		want_drift = false
 		want_boost = false
-		if finished:
-			forward_speed = move_toward(forward_speed, 0.0 if is_winner else 75.0, 320.0 * delta)
+		if finished or is_defeated:
+			forward_speed = move_toward(forward_speed, 0.0 if (is_winner or is_defeated) else 55.0, 260.0 * delta)
 	elif stun_timer > 0.0:
 		throttle = 0.0
 		steer_input = 0.0
-		spin_angle += delta * 15.0
-		forward_speed = move_toward(forward_speed, 80.0, 560.0 * delta)
+		spin_angle += delta * 14.0
+		forward_speed = move_toward(forward_speed, 60.0, 480.0 * delta)
 	elif is_player:
 		var inp := _read_player_input()
 		throttle = inp["throttle"]
@@ -157,38 +163,38 @@ func _physics_process(delta: float) -> void:
 
 	# Turbo ("Tsão") stamina drain/regen
 	var prev_boosting: bool = is_boosting
-	if want_boost and tsao > 3.5 and stun_timer <= 0.0 and not finished:
+	if want_boost and tsao > 3.5 and stun_timer <= 0.0 and not finished and not is_defeated:
 		is_boosting = true
 		tsao = maxf(0.0, tsao - TSAO_DRAIN_RATE * delta)
 	else:
 		is_boosting = false
-		var regen: float = TSAO_REGEN_RATE * (TSAO_DRIFT_REGEN_MULT if (is_drifting and absf(forward_speed) > 150.0) else 1.0)
+		var regen: float = TSAO_REGEN_RATE * (TSAO_DRIFT_REGEN_MULT if (is_drifting and absf(forward_speed) > 120.0) else 1.0)
 		tsao = minf(MAX_TSAO, tsao + regen * delta)
 
 	if prev_boosting != is_boosting:
 		boost_state_changed.emit(is_boosting)
 
-	# Steering scales naturally with forward speed
-	is_drifting = want_drift and absf(forward_speed) > 170.0 and stun_timer <= 0.0
-	var speed_factor: float = clampf(absf(forward_speed) / 240.0, 0.28, 1.0)
-	var reverse_sign: float = -1.0 if forward_speed < -20.0 else 1.0
+	# Steering scales comfortably with speed
+	is_drifting = want_drift and absf(forward_speed) > 130.0 and stun_timer <= 0.0
+	var speed_factor: float = clampf(absf(forward_speed) / 185.0, 0.30, 1.0)
+	var reverse_sign: float = -1.0 if forward_speed < -18.0 else 1.0
 	var drift_mult: float = DRIFT_STEER_MULT if is_drifting else 1.0
 	heading += steer_input * STEER_SPEED * drift_mult * speed_factor * reverse_sign * delta
 
-	# Target top speed (with slow debuff & turbo bonuses)
+	# Target top speed
 	var top_speed: float = MAX_SPEED * (1.0 if is_player else ai_skill)
 	if slow_timer > 0.0:
 		top_speed *= 0.56
 	if is_boosting:
 		top_speed += BOOST_BONUS_SPEED
 	if pad_boost_timer > 0.0:
-		top_speed += 225.0
+		top_speed += 165.0
 
-	var active_accel: float = ACCEL * (1.7 if (is_boosting or pad_boost_timer > 0.0) else 1.0)
+	var active_accel: float = ACCEL * (1.65 if (is_boosting or pad_boost_timer > 0.0) else 1.0)
 	if throttle > 0.01:
 		forward_speed = move_toward(forward_speed, top_speed * throttle, active_accel * delta)
 	elif throttle < -0.01:
-		if forward_speed > 20.0:
+		if forward_speed > 18.0:
 			forward_speed = move_toward(forward_speed, 0.0, BRAKE_DECEL * delta)
 		else:
 			forward_speed = move_toward(forward_speed, -REVERSE_MAX_SPEED, BRAKE_DECEL * 0.65 * delta)
@@ -196,18 +202,18 @@ func _physics_process(delta: float) -> void:
 		forward_speed = move_toward(forward_speed, 0.0, COAST_DRAG * delta)
 
 	if (is_boosting or pad_boost_timer > 0.0) and throttle >= 0.0 and stun_timer <= 0.0:
-		forward_speed = maxf(forward_speed, minf(top_speed, forward_speed + 500.0 * delta))
+		forward_speed = maxf(forward_speed, minf(top_speed, forward_speed + 410.0 * delta))
 
 	var forward_dir := Vector2.from_angle(heading)
 	var right_dir := Vector2(-forward_dir.y, forward_dir.x)
 
 	var grip: float = DRIFT_LATERAL_GRIP if is_drifting else LATERAL_GRIP
 	if is_drifting:
-		lateral_speed += -steer_input * forward_speed * 0.55 * delta
-	lateral_speed = move_toward(lateral_speed, 0.0, (absf(lateral_speed) * grip + 80.0) * delta)
-	lateral_speed = clampf(lateral_speed, -260.0, 260.0)
+		lateral_speed += -steer_input * forward_speed * 0.50 * delta
+	lateral_speed = move_toward(lateral_speed, 0.0, (absf(lateral_speed) * grip + 70.0) * delta)
+	lateral_speed = clampf(lateral_speed, -220.0, 220.0)
 
-	knockback_vel = knockback_vel.move_toward(Vector2.ZERO, 980.0 * delta)
+	knockback_vel = knockback_vel.move_toward(Vector2.ZERO, 860.0 * delta)
 	velocity = forward_dir * forward_speed + right_dir * lateral_speed + knockback_vel
 	move_and_slide()
 	_resolve_collisions()
@@ -262,23 +268,32 @@ func _read_player_input() -> Dictionary:
 
 
 func _compute_ai_input(delta: float) -> Dictionary:
-	var info: Dictionary = track_data.get_closest_track_info(global_position)
-	var look_idx: int = clampi(int(info["index"]) + 5, 0, track_data.centerline.size() - 1)
+	var info: Dictionary = track_data.get_closest_track_info(global_position, _last_track_index)
+	var look_idx: int = clampi(int(info["index"]) + 7, 0, track_data.centerline.size() - 1)
 	var target_hw: float = track_data.half_widths[look_idx]
 	var target_pt: Vector2 = track_data.centerline[look_idx] + track_data.normals[look_idx] * (ai_lane_offset * target_hw)
 
+	# Dodge static barriers
 	for o in track_data.obstacles:
 		var obs_pos: Vector2 = o["pos"]
 		var d: float = global_position.distance_to(obs_pos)
-		if d < 165.0:
-			target_pt += (global_position - obs_pos).normalized() * (170.0 - d) * 1.4
+		if d < 240.0 and d > 0.1:
+			target_pt += (global_position - obs_pos).normalized() * (250.0 - d) * 1.45
+
+	# Dodge moving bumpers & White Blood Cells
+	if dynamic_hazard_provider.is_valid():
+		var hazards: Array = dynamic_hazard_provider.call()
+		for h_pos in hazards:
+			var d: float = global_position.distance_to(h_pos)
+			if d < 240.0 and d > 0.1:
+				target_pt += (global_position - h_pos).normalized() * (250.0 - d) * 1.3
 
 	var desired_angle: float = (target_pt - global_position).angle()
 	var angle_diff: float = wrapf(desired_angle - heading, -PI, PI)
 
-	var steer: float = clampf(angle_diff * 2.4, -1.0, 1.0)
-	var want_drift: bool = absf(angle_diff) > 0.50 and forward_speed > 280.0
-	var want_boost: bool = absf(angle_diff) < 0.25 and tsao > 58.0 and slow_timer <= 0.0
+	var steer: float = clampf(angle_diff * 2.2, -1.0, 1.0)
+	var want_drift: bool = absf(angle_diff) > 0.48 and forward_speed > 210.0
+	var want_boost: bool = absf(angle_diff) < 0.24 and tsao > 58.0 and slow_timer <= 0.0
 
 	if _has_any_item():
 		ai_item_delay -= delta
@@ -286,7 +301,7 @@ func _compute_ai_input(delta: float) -> Dictionary:
 			try_use_selected_item()
 
 	return {
-		"throttle": 1.0 if absf(angle_diff) < 1.35 else 0.65,
+		"throttle": 1.0 if absf(angle_diff) < 1.35 else 0.68,
 		"steer": steer,
 		"drift": want_drift,
 		"boost": want_boost,
@@ -303,28 +318,34 @@ func _resolve_collisions() -> void:
 			var other := collider as Racer2D
 			if collision_cooldown <= 0.0:
 				if has_condom_shield and not other.has_condom_shield:
-					other.apply_hit_knockback(-n * 460.0, 0.72)
-					apply_bump_velocity(n * 90.0)
-					bump_occurred.emit(col.get_position(), 1.0)
+					other.apply_hit_knockback(-n * 380.0, 0.65)
+					apply_bump_velocity(n * 80.0)
+					bump_occurred.emit(col.get_position(), 0.95)
 				elif other.has_condom_shield and not has_condom_shield:
-					apply_hit_knockback(n * 460.0, 0.72)
-					other.apply_bump_velocity(-n * 90.0)
-					bump_occurred.emit(col.get_position(), 1.0)
+					apply_hit_knockback(n * 380.0, 0.65)
+					other.apply_bump_velocity(-n * 80.0)
+					bump_occurred.emit(col.get_position(), 0.95)
 				else:
-					apply_bump_velocity(n * 270.0)
-					other.apply_bump_velocity(-n * 270.0)
-					bump_occurred.emit(col.get_position(), 0.62)
+					apply_bump_velocity(n * 220.0)
+					other.apply_bump_velocity(-n * 220.0)
+					bump_occurred.emit(col.get_position(), 0.58)
 				collision_cooldown = 0.22
 		else:
 			var reflected := velocity.bounce(n)
 			var forward_dir := Vector2.from_angle(heading)
-			var kept_speed: float = clampf(reflected.dot(forward_dir), -120.0, maxf(forward_speed * 0.88, 120.0))
+			var kept_speed: float = clampf(reflected.dot(forward_dir), -100.0, maxf(forward_speed * 0.88, 100.0))
 			forward_speed = minf(forward_speed, maxf(kept_speed, forward_speed * 0.78))
 			if n.length_squared() > 0.01 and collision_cooldown <= 0.0:
-				knockback_vel += n * 105.0
+				knockback_vel += n * 95.0
 				hit_flash = 0.24
-				bump_occurred.emit(col.get_position(), 0.36)
+				bump_occurred.emit(col.get_position(), 0.34)
 				collision_cooldown = 0.14
+
+
+func apply_current_push(push_delta: Vector2) -> void:
+	if not can_move or finished or is_defeated:
+		return
+	knockback_vel += push_delta
 
 
 func apply_bump_velocity(impulse: Vector2) -> void:
@@ -336,39 +357,39 @@ func apply_hit_knockback(impulse: Vector2, stun_duration: float) -> void:
 	if has_condom_shield:
 		has_condom_shield = false
 		shield_timer = 0.0
-		hit_flash = 0.85
-		knockback_vel += impulse * 0.30
+		hit_flash = 0.78
+		knockback_vel += impulse * 0.25
 		if is_player:
-			status_message.emit("CAMISINHA PROTEGEU!", Color(1.0, 0.86, 0.32, 1.0))
+			status_message.emit("CAMISINHA NEON PROTEGEU!", Color(0.56, 0.92, 0.52, 1.0))
 		return
 
 	knockback_vel += impulse
 	stun_timer = maxf(stun_timer, stun_duration)
-	hit_flash = 1.0
-	forward_speed *= 0.44
+	hit_flash = 0.92
+	forward_speed *= 0.46
 	if is_player:
-		status_message.emit("ATINGIDO!", Color(1.0, 0.26, 0.34, 1.0))
+		status_message.emit("ATINGIDO!", Color(0.95, 0.38, 0.44, 1.0))
 
 
 func apply_slow_debuff(duration: float, label: String = "LENTIDÃO!") -> void:
 	if has_condom_shield:
 		if is_player:
-			status_message.emit("BLOQUEADO!", Color(1.0, 0.86, 0.32, 1.0))
+			status_message.emit("BLOQUEADO!", Color(0.56, 0.92, 0.52, 1.0))
 		return
 	slow_timer = maxf(slow_timer, duration)
-	forward_speed *= 0.70
-	hit_flash = maxf(hit_flash, 0.5)
+	forward_speed *= 0.72
+	hit_flash = maxf(hit_flash, 0.45)
 	if is_player:
-		status_message.emit(label, Color(0.56, 0.98, 0.38, 1.0))
+		status_message.emit(label, Color(0.56, 0.88, 0.96, 1.0))
 
 
 func apply_boost_pad(pad_angle: float) -> void:
 	pad_boost_timer = 1.15
-	forward_speed = maxf(forward_speed, MAX_SPEED + 225.0)
+	forward_speed = maxf(forward_speed, MAX_SPEED + 165.0)
 	tsao = minf(MAX_TSAO, tsao + 22.0)
-	knockback_vel += Vector2.from_angle(pad_angle) * 145.0
+	knockback_vel += Vector2.from_angle(pad_angle) * 120.0
 	if is_player:
-		status_message.emit("ACELERAÇÃO!", Color(1.0, 0.82, 0.20, 1.0))
+		status_message.emit("ACELERAÇÃO!", Color(0.96, 0.82, 0.34, 1.0))
 
 
 func try_pickup_item(item_id: int) -> bool:
@@ -378,7 +399,7 @@ func try_pickup_item(item_id: int) -> bool:
 			if item_slots[selected_slot] == ItemDefinition.ItemType.NONE:
 				selected_slot = i
 			item_slots_changed.emit(item_slots.duplicate(), selected_slot, "pickup", i)
-			ai_item_delay = ai_rng.randf_range(1.2, 3.6)
+			ai_item_delay = ai_rng.randf_range(1.4, 4.0)
 			if is_player:
 				var cat := ItemCatalog.create_default_items()
 				if cat.has(item_id):
@@ -422,22 +443,22 @@ func _activate_self_item_effect(item_id: int) -> void:
 	match item_id:
 		ItemDefinition.ItemType.CONDOM:
 			has_condom_shield = true
-			shield_timer = 6.5
+			shield_timer = 7.0
 			if is_player:
-				status_message.emit("CAMISINHA ATIVA!", Color(1.0, 0.48, 0.78, 1.0))
+				status_message.emit("CAMISINHA NEON ATIVA!", Color(0.56, 0.92, 0.52, 1.0))
 		ItemDefinition.ItemType.SPERMICIDE:
 			if is_player:
-				status_message.emit("ESPERMICIDA!", Color(0.45, 0.96, 0.36, 1.0))
+				status_message.emit("ESPERMICIDA!", Color(0.56, 0.82, 0.96, 1.0))
 		ItemDefinition.ItemType.PILL:
 			if is_player:
-				status_message.emit("ONDA DE REVERSÃO!", Color(1.0, 0.80, 0.24, 1.0))
+				status_message.emit("ONDA DE REVERSÃO!", Color(0.95, 0.62, 0.78, 1.0))
 		ItemDefinition.ItemType.IUD:
 			if is_player:
-				status_message.emit("DIU ESPECIAL!", Color(0.95, 0.28, 0.46, 1.0))
+				status_message.emit("DIU ESPECIAL!", Color(0.88, 0.64, 0.42, 1.0))
 
 
 func stunned_or_locked() -> bool:
-	return not can_move or finished or stun_timer > 0.0
+	return not can_move or finished or is_defeated or stun_timer > 0.0
 
 
 func _has_any_item() -> bool:
@@ -448,7 +469,8 @@ func _has_any_item() -> bool:
 
 
 func _update_track_progress() -> void:
-	var info: Dictionary = track_data.get_closest_track_info(global_position)
+	var info: Dictionary = track_data.get_closest_track_info(global_position, _last_track_index)
+	_last_track_index = int(info["index"])
 	race_distance = float(info["distance"])
 	race_progress = float(info["progress"])
 	current_zone = str(info["zone"])
@@ -460,5 +482,5 @@ func get_speed_ratio() -> float:
 
 
 func get_display_speed() -> int:
-	# Authentic calibrated KM/H matching real physics velocity
+	# Authentic calibrated KM/H matching arcade sensation (~120 normal, ~172 turbo)
 	return int(round(absf(forward_speed) * KMH_SCALE))

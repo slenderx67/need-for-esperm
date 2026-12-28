@@ -5,10 +5,10 @@
 [ext_resource type="Script" path="res://scripts/ui/ProceduralHUD.gd" id="3_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_bio"]
-sky_top_color = Color(0.76, 0.24, 0.42, 1)
-sky_horizon_color = Color(1.0, 0.56, 0.44, 1)
-ground_bottom_color = Color(0.42, 0.10, 0.22, 1)
-ground_horizon_color = Color(0.92, 0.36, 0.48, 1)
+sky_top_color = Color(0.52, 0.28, 0.38, 1)
+sky_horizon_color = Color(0.84, 0.62, 0.60, 1)
+ground_bottom_color = Color(0.32, 0.16, 0.24, 1)
+ground_horizon_color = Color(0.72, 0.44, 0.50, 1)
 
 [sub_resource type="Sky" id="Sky_bio"]
 sky_material = SubResource("SkyMat_bio")
@@ -17,32 +17,27 @@ sky_material = SubResource("SkyMat_bio")
 background_mode = 2
 sky = SubResource("Sky_bio")
 ambient_light_source = 3
-ambient_light_color = Color(1.0, 0.72, 0.76, 1)
-ambient_light_energy = 0.92
+ambient_light_color = Color(0.95, 0.80, 0.82, 1)
+ambient_light_energy = 0.62
 tonemap_mode = 3
-tonemap_exposure = 1.08
-tonemap_white = 6.0
-ssr_enabled = true
-ssr_max_steps = 48
+tonemap_exposure = 0.92
+tonemap_white = 4.5
+ssr_enabled = false
 ssao_enabled = true
-ssao_radius = 1.2
-ssao_intensity = 1.65
+ssao_radius = 1.15
+ssao_intensity = 1.05
 glow_enabled = true
-glow_levels/2 = 0.75
-glow_levels/3 = 0.9
-glow_intensity = 0.72
-glow_strength = 0.95
-glow_bloom = 0.18
+glow_levels/2 = 0.45
+glow_levels/3 = 0.55
+glow_intensity = 0.22
+glow_strength = 0.45
+glow_bloom = 0.04
 glow_blend_mode = 1
-glow_hdr_threshold = 0.98
-volumetric_fog_enabled = true
-volumetric_fog_density = 0.0045
-volumetric_fog_albedo = Color(1.0, 0.68, 0.74, 1)
-volumetric_fog_emission = Color(0.48, 0.16, 0.24, 1)
-volumetric_fog_emission_energy = 0.22
+glow_hdr_threshold = 1.35
+volumetric_fog_enabled = false
 adjustment_enabled = true
-adjustment_contrast = 1.06
-adjustment_saturation = 1.22
+adjustment_contrast = 1.04
+adjustment_saturation = 0.94
 
 [node name="Main" type="Node"]
 script = ExtResource("1_manager")
@@ -55,24 +50,27 @@ script = ExtResource("1_manager")
 environment = SubResource("Env_cartoon_bright")
 
 [node name="KeyLight" type="DirectionalLight3D" parent="VisualWorld3D"]
-transform = Transform3D(0.766044, -0.454519, 0.454519, 0, 0.707107, 0.707107, -0.642788, -0.541675, 0.541675, 0, 35, 0)
-light_color = Color(1, 0.92, 0.86, 1)
-light_energy = 2.1
+transform = Transform3D(0.766044, -0.454519, 0.454519, 0, 0.707107, 0.707107, -0.642788, -0.541675, 0.541675, 0, 48, 0)
+light_color = Color(1, 0.93, 0.87, 1)
+light_energy = 1.18
 shadow_enabled = true
-shadow_bias = 0.03
-shadow_normal_bias = 1.4
+shadow_bias = 0.04
+shadow_normal_bias = 1.6
 directional_shadow_mode = 2
-directional_shadow_max_distance = 160.0
+directional_shadow_max_distance = 220.0
 
 [node name="WarmFillLight" type="DirectionalLight3D" parent="VisualWorld3D"]
-transform = Transform3D(-0.766044, 0.321394, -0.55667, 0, 0.866025, 0.5, 0.642788, 0.383022, -0.663414, 0, 22, 0)
-light_color = Color(1, 0.56, 0.42, 1)
-light_energy = 0.88
+transform = Transform3D(-0.766044, 0.321394, -0.55667, 0, 0.866025, 0.5, 0.642788, 0.383022, -0.663414, 0, 28, 0)
+light_color = Color(0.88, 0.72, 0.82, 1)
+light_energy = 0.46
 shadow_enabled = false
 
 [node name="IsometricCamera3D" type="Camera3D" parent="VisualWorld3D"]
+projection = 1
 current = true
-fov = 36.0
+size = 38.0
+near = 0.5
+far = 500.0
 script = ExtResource("2_cam")
 
 [node name="HUDLayer" type="CanvasLayer" parent="."]

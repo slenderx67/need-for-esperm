@@ -3,9 +3,9 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform vec4 tint_color : source_color = vec4(1.0, 0.78, 0.82, 1.0);
-uniform vec4 rim_color : source_color = vec4(1.0, 0.58, 0.36, 1.0);
-uniform float pulse_speed : hint_range(0.0, 4.0) = 1.4;
+uniform vec4 tint_color : source_color = vec4(0.92, 0.80, 0.82, 1.0);
+uniform vec4 rim_color : source_color = vec4(0.86, 0.62, 0.56, 1.0);
+uniform float pulse_speed : hint_range(0.0, 4.0) = 0.95;
 
 void fragment() {
 	vec2 uv = UV * vec2(1.0, 1.0);
@@ -13,17 +13,17 @@ void fragment() {
 	vec3 n_map = texture(normal_tex, uv).rgb;
 
 	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float fresnel = pow(1.0 - ndv, 2.4);
-	float pulse = 0.88 + 0.12 * sin(TIME * pulse_speed + UV.y * 2.4);
+	float fresnel = pow(1.0 - ndv, 2.8);
+	float pulse = 0.94 + 0.06 * sin(TIME * pulse_speed + UV.y * 2.0);
 
 	ALBEDO = tex_col * pulse;
 	NORMAL_MAP = n_map;
-	NORMAL_MAP_DEPTH = 1.15;
+	NORMAL_MAP_DEPTH = 1.2;
 	METALLIC = 0.02;
-	ROUGHNESS = 0.24;
-	SPECULAR = 0.78;
-	CLEARCOAT = 0.92;
-	CLEARCOAT_ROUGHNESS = 0.14;
-	EMISSION = rim_color.rgb * fresnel * 0.28 + tex_col * 0.08;
-	SSS_STRENGTH = 0.45;
+	ROUGHNESS = 0.42;
+	SPECULAR = 0.44;
+	CLEARCOAT = 0.36;
+	CLEARCOAT_ROUGHNESS = 0.28;
+	EMISSION = rim_color.rgb * fresnel * 0.14 + tex_col * 0.03;
+	SSS_STRENGTH = 0.25;
 }

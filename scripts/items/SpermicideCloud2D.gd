@@ -1,13 +1,13 @@
 class_name SpermicideCloud2D
 extends Area2D
 
-## Cartoon bubbly lime-green Espermicida cloud projectile fired forward.
-## Temporarily slows struck rivals with funny fizzing visuals!
+## Cartoon white-and-blue bubbly Espermicida cloud projectile (v0.2).
+## Carries a spinning Espermicida sachet core inside a soft misty cloud!
 
 var owner_racer: Racer2D
 var direction: Vector2 = Vector2.UP
-var speed: float = 860.0
-var life_timer: float = 2.4
+var speed: float = 690.0
+var life_timer: float = 2.6
 var visual_node: Node3D
 var track_data: TrackData2D
 var _done: bool = false
@@ -23,33 +23,47 @@ func setup(pos_2d: Vector2, dir: Vector2, owner: Racer2D, data: TrackData2D, vis
 
 	var cs := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
-	circle.radius = 46.0
+	circle.radius = 52.0
 	cs.shape = circle
 	add_child(cs)
 
 	body_entered.connect(_on_body_entered)
 
-	# Stylized cluster of glowing lime-green cartoon bubbles
 	visual_node = Node3D.new()
+
+	# Textured white-blue Espermicida core sachet
+	var core := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.1, 1.1, 0.28)
+	core.mesh = bm
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = Color(0.95, 0.97, 1.0)
+	if ResourceLoader.exists("res://assets/textures/item_espermicida.png"):
+		cmat.albedo_texture = load("res://assets/textures/item_espermicida.png")
+	cmat.roughness = 0.28
+	core.material_override = cmat
+	visual_node.add_child(core)
+
+	# Stylized cluster of soft white-and-blue mist bubbles
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.45, 0.96, 0.34, 0.78)
+	mat.albedo_color = Color(0.76, 0.90, 0.98, 0.62)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.14
+	mat.roughness = 0.22
 	mat.emission_enabled = true
-	mat.emission = Color(0.36, 0.92, 0.28)
-	mat.emission_energy_multiplier = 1.9
+	mat.emission = Color(0.56, 0.80, 0.94)
+	mat.emission_energy_multiplier = 0.28
 
 	var offsets: Array[Vector3] = [
-		Vector3(0.0, 0.0, 0.0),
-		Vector3(-0.65, 0.22, 0.25),
-		Vector3(0.65, 0.18, -0.25),
-		Vector3(0.0, 0.45, -0.45),
-		Vector3(0.35, -0.1, 0.55),
+		Vector3(-0.78, 0.20, 0.25),
+		Vector3(0.78, 0.16, -0.25),
+		Vector3(0.0, 0.52, -0.45),
+		Vector3(0.38, -0.10, 0.62),
+		Vector3(-0.42, 0.08, -0.58),
 	]
 	for idx in range(offsets.size()):
 		var mi := MeshInstance3D.new()
 		var sph := SphereMesh.new()
-		var r: float = 0.65 if idx == 0 else 0.44
+		var r: float = 0.54 if idx % 2 == 0 else 0.42
 		sph.radius = r
 		sph.height = r * 2.0
 		mi.mesh = sph
@@ -57,7 +71,7 @@ func setup(pos_2d: Vector2, dir: Vector2, owner: Racer2D, data: TrackData2D, vis
 		mi.material_override = mat
 		visual_node.add_child(mi)
 
-	visual_node.position = TrackData2D.to_3d(pos_2d, track_data.get_elevation_at_2d(pos_2d) + 0.95)
+	visual_node.position = TrackData2D.to_3d(pos_2d, track_data.get_elevation_at_2d(pos_2d) + 1.15)
 	visual_parent.add_child(visual_node)
 
 
@@ -71,9 +85,9 @@ func _physics_process(delta: float) -> void:
 	global_position += direction * speed * delta
 	if visual_node != null:
 		var elev: float = track_data.get_elevation_at_2d(global_position)
-		visual_node.global_position = TrackData2D.to_3d(global_position, elev + 0.95)
-		visual_node.rotation.y += delta * 5.0
-		var s: float = 1.0 + sin(Time.get_ticks_msec() * 0.015) * 0.12
+		visual_node.global_position = TrackData2D.to_3d(global_position, elev + 1.15)
+		visual_node.rotation.y += delta * 4.5
+		var s: float = 1.0 + sin(Time.get_ticks_msec() * 0.014) * 0.10
 		visual_node.scale = Vector3.ONE * s
 
 

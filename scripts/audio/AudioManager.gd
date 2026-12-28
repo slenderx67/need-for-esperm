@@ -51,6 +51,7 @@ func _load_streams() -> void:
 		"music_race", "swim_loop", "pickup_item", "turbo_burst",
 		"bump_hit", "bubble_pop", "shield_on", "spermicide_spray",
 		"pill_wave", "diu_drop", "victory_fanfare", "baby_cry",
+		"countdown_beep", "countdown_go",
 	]
 	for n in names:
 		var path: String = "res://assets/audio/%s.wav" % n
