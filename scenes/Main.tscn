@@ -1,0 +1,93 @@
+[gd_scene load_steps=7 format=3 uid="uid://espermagedom_main"]
+
+[ext_resource type="Script" path="res://scripts/core/RaceManager.gd" id="1_manager"]
+[ext_resource type="Script" path="res://scripts/visuals/IsometricCamera3D.gd" id="2_cam"]
+[ext_resource type="Script" path="res://scripts/ui/ProceduralHUD.gd" id="3_hud"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_bio"]
+sky_top_color = Color(0.08, 0.025, 0.14, 1)
+sky_horizon_color = Color(0.28, 0.08, 0.28, 1)
+ground_bottom_color = Color(0.05, 0.015, 0.09, 1)
+ground_horizon_color = Color(0.2, 0.05, 0.2, 1)
+
+[sub_resource type="Sky" id="Sky_bio"]
+sky_material = SubResource("SkyMat_bio")
+
+[sub_resource type="Environment" id="Env_ultra"]
+background_mode = 2
+sky = SubResource("Sky_bio")
+ambient_light_source = 3
+ambient_light_color = Color(0.45, 0.22, 0.56, 1)
+ambient_light_energy = 0.72
+tonemap_mode = 3
+tonemap_exposure = 1.15
+tonemap_white = 6.0
+ssr_enabled = true
+ssr_max_steps = 64
+ssao_enabled = true
+ssao_radius = 1.35
+ssao_intensity = 2.1
+ssil_enabled = true
+ssil_intensity = 1.15
+sdfgi_enabled = true
+sdfgi_use_occlusion = true
+sdfgi_energy = 0.9
+glow_enabled = true
+glow_levels/2 = 0.85
+glow_levels/3 = 1.0
+glow_levels/5 = 0.65
+glow_intensity = 0.92
+glow_strength = 1.08
+glow_bloom = 0.24
+glow_blend_mode = 1
+glow_hdr_threshold = 0.92
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.012
+volumetric_fog_albedo = Color(0.58, 0.18, 0.54, 1)
+volumetric_fog_emission = Color(0.18, 0.04, 0.22, 1)
+volumetric_fog_emission_energy = 0.35
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 1.16
+
+[node name="Main" type="Node"]
+script = ExtResource("1_manager")
+
+[node name="PhysicsWorld2D" type="Node2D" parent="."]
+
+[node name="VisualWorld3D" type="Node3D" parent="."]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="VisualWorld3D"]
+environment = SubResource("Env_ultra")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="VisualWorld3D"]
+transform = Transform3D(0.766044, -0.454519, 0.454519, 0, 0.707107, 0.707107, -0.642788, -0.541675, 0.541675, 0, 30, 0)
+light_color = Color(1, 0.86, 0.95, 1)
+light_energy = 2.2
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 1.5
+directional_shadow_mode = 2
+directional_shadow_max_distance = 160.0
+
+[node name="RimFillLight" type="DirectionalLight3D" parent="VisualWorld3D"]
+transform = Transform3D(-0.766044, 0.321394, -0.55667, 0, 0.866025, 0.5, 0.642788, 0.383022, -0.663414, 0, 20, 0)
+light_color = Color(0.68, 0.32, 1, 1)
+light_energy = 0.95
+shadow_enabled = false
+
+[node name="IsometricCamera3D" type="Camera3D" parent="VisualWorld3D"]
+current = true
+fov = 34.0
+script = ExtResource("2_cam")
+
+[node name="HUDLayer" type="CanvasLayer" parent="."]
+
+[node name="ProceduralHUD" type="Control" parent="HUDLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_hud")

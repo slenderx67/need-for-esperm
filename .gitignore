@@ -1,0 +1,14 @@
+# Godot 4+ cache and generated import folder
+.godot/
+/android/
+
+# Exported builds
+*.exe
+*.pck
+*.apk
+*.aab
+*.zip
+
+# OS files
+.DS_Store
+Thumbs.db
