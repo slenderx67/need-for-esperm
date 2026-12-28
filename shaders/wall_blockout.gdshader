@@ -1,30 +1,29 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-uniform vec4 wall_base : source_color = vec4(0.24, 0.075, 0.24, 1.0);
-uniform vec4 wall_top : source_color = vec4(0.62, 0.18, 0.52, 1.0);
-uniform vec4 rim_accent : source_color = vec4(1.0, 0.32, 0.68, 1.0);
-uniform float wall_height : hint_range(0.5, 10.0) = 2.6;
-
-varying vec3 local_pos;
-
-void vertex() {
-	local_pos = VERTEX;
-}
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform vec4 tint_color : source_color = vec4(1.0, 0.78, 0.82, 1.0);
+uniform vec4 rim_color : source_color = vec4(1.0, 0.58, 0.36, 1.0);
+uniform float pulse_speed : hint_range(0.0, 4.0) = 1.4;
 
 void fragment() {
-	float h = clamp(local_pos.y / wall_height, 0.0, 1.0);
+	vec2 uv = UV * vec2(1.0, 1.0);
+	vec3 tex_col = texture(albedo_tex, uv).rgb * tint_color.rgb;
+	vec3 n_map = texture(normal_tex, uv).rgb;
+
 	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float fresnel = pow(1.0 - ndv, 3.0);
+	float fresnel = pow(1.0 - ndv, 2.4);
+	float pulse = 0.88 + 0.12 * sin(TIME * pulse_speed + UV.y * 2.4);
 
-	float top_band = smoothstep(0.72, 1.0, h);
-	vec3 col = mix(wall_base.rgb, wall_top.rgb, h * 0.78);
-
-	ALBEDO = col;
-	METALLIC = 0.08;
-	ROUGHNESS = mix(0.32, 0.14, h);
-	SPECULAR = 0.7;
-	CLEARCOAT = 0.85;
-	CLEARCOAT_ROUGHNESS = 0.16;
-	EMISSION = rim_accent.rgb * (fresnel * 0.28 + top_band * 0.32);
+	ALBEDO = tex_col * pulse;
+	NORMAL_MAP = n_map;
+	NORMAL_MAP_DEPTH = 1.15;
+	METALLIC = 0.02;
+	ROUGHNESS = 0.24;
+	SPECULAR = 0.78;
+	CLEARCOAT = 0.92;
+	CLEARCOAT_ROUGHNESS = 0.14;
+	EMISSION = rim_color.rgb * fresnel * 0.28 + tex_col * 0.08;
+	SSS_STRENGTH = 0.45;
 }

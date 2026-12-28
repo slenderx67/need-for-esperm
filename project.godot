@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Espermagedom Race"
-config/description="Corrida isométrica 2.5D estilo Mario Kart baseada em Espermagedom — dos Testículos ao Útero, com blocagem física 2D, combate contraceptivo e render Forward+ ultra-realista."
+config/name="NEED FOR SPERM"
+config/description="Corrida arcade 3D cartunesca estilo Mario Kart com sensação de velocidade de Need for Speed — pista biológica texturizada, 4 mascotes expressivos, itens divertidos e final cinematográfico no Útero."
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"

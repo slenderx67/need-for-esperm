@@ -1,42 +1,37 @@
-# Espermagedom Race — Projeto Godot 4.8 (2.5D Isométrico)
+# NEED FOR SPERM — V2 (Godot 4.8)
 
-Jogo de corrida arcade estilo Mario Kart inspirado em *Espermagedom*, começando nos **Testículos**, saindo pelo **Canal**, acelerando pelo **Canal Vaginal** até a linha de chegada no **Útero (Óvulo)**.
+Jogo de corrida arcade 3D cartunesco com humor, inspirado na diversão de *Mario Kart* e na sensação de velocidade de *Need for Speed* — com pista biológica texturizada, quatro mascotes expressivos, itens divertidos e animação cinematográfica de chegada no **Útero**.
 
-A física e a blocagem da pista são **100% em 2D** (`CharacterBody2D`, `StaticBody2D`, `Area2D`, `CollisionPolygon2D`), espelhadas em tempo real em uma câmera **isométrica 2.5D** com renderização **Forward+ ultra-realista** da Godot 4.8.
-
-## Como abrir quando instalar o Godot
-1. Baixe o **Godot 4.8** (ou 4.x com Forward+).
-2. Abra o Project Manager → **Import** → selecione `project.godot` dentro desta pasta (`Downloads/espermagedom_race`).
-3. Pressione **F5** para jogar!
+## Novidades da Grande Atualização (V2)
+- **Direção Artística Cartunesca 3D**: ambiente orgânico colorido em **rosa, vermelho, coral e laranja**, com texturas PNG contínuas e *normal maps* próprios (`assets/textures/`).
+- **Pista Expandida (~2,3× maior — 18.301 px)**: retas velozes, curvas abertas e fechadas, mudanças suaves de elevação, **2 túneis orgânicos com arcos luminosos**, **bolhas de obstáculo estouráveis**, **obstáculos móveis**, **áreas de aceleração**, **atalho com faixa dupla no Canal Vaginal**, iluminação variada por trecho e bolhas flutuando no ar.
+- **4 Mascotes Espermatozoides Expressivos**: cabeça arredondada, dois olhos coloridos com brilho, sobrancelhas, boca animada, reações ao turbo/impacto, cauda de 16 segmentos acompanhando a velocidade e animação de comemoração:
+  1. **VOCÊ** — branco perolado, olhos azuis claros, sorriso confiante.
+  2. **BUBBA** — azul-claro, olhos verdes, sorriso engraçado.
+  3. **ROSA** — rosa vibrante, olhos castanhos, expressão competitiva.
+  4. **OURO** — amarelo-dourado, olhos verdes claros, sorriso malicioso.
+- **Velocímetro Moderno em KM/H + Sensação de Velocidade**: escala real calibrada (`~120 KM/H` normal, `~174 KM/H` com turbo), arco animado que muda de cor, linhas de vento radiais, *FOV punch* na câmera, micro-vibração e rastro de fluido.
+- **Hotbar de 3 Itens + Cápsulas de Coleta**:
+  - **Camisinha**: barreira elástica protetora temporária contra impactos.
+  - **Espermicida**: dispara nuvem cartunesca verde que desacelera rivais atingidos.
+  - **Pílula do Dia Seguinte**: onda expansiva de reversão que atrapalha rivais próximos.
+  - **DIU (raro)**: cria barreira temporária em formato de "T" na pista.
+- **Chegada Cinematográfica no Útero**: câmera orbita o vencedor em câmera lenta, flash dourado-rosa, explosão **`FECUNDADO!`**, sequência cômica do **bebê cartunesco chorando** com áudio sintetizado original e **classificação final**.
+- **HUD Arcade & Minimapa**: posição, nome, cronômetro, progresso, velocímetro, turbo **TSÃO**, hotbar animada e minimapa em tempo real.
+- **Áudio Original Royalty-Free** (`assets/audio/`): 12 arquivos `.wav` (música animada de corrida, natação dinâmica, turbo, coleta, colisão, estouro de bolha, escudo, espermicida, onda da pílula, DIU, fanfarra e choro cartunesco do bebê).
 
 ## Controles
 - **W / ↑**: Acelerar
 - **S / ↓**: Frear / Ré
-- **A / D ou ← / →**: Virar (a cabeça inclina e a cauda chicoteia conforme velocidade e curva)
-- **Shift**: Drift (faz curvas mais fechadas e recarrega a barra **Tsão** muito mais rápido)
-- **Espaço**: Turbo usando a barra de estamina **Tsão** (vermelha)
-- **1 / 2 / 3**: Selecionar slot da hotbar de itens
-- **E / F / Enter**: Usar item contraceptivo selecionado
-- **F2**: Mostrar/ocultar sobreposição de debug da blocagem 2D
+- **A / D ou ← / →**: Virar
+- **Shift**: Drift (recarrega **TSÃO** mais rápido)
+- **Espaço**: Turbo (**TSÃO**)
+- **1 / 2 / 3**: Selecionar slot da hotbar
+- **E / F / Enter**: Usar item
+- **F2**: Debug da blocagem 2D
 - **R**: Reiniciar corrida
 
-## Itens contraceptivos (Hotbar de 3 slots)
-- **Pílula**: Turbo intenso temporário + aura de empurrão lateral
-- **DIU**: Armadilha em formato de "T" solta na pista (causa spin-out e perda de velocidade em quem encostar)
-- **Camisinha**: Bolha elástica protetora que absorve 1 impacto e rebate rivais com força
-
-> Para adicionar novos itens no futuro: registre o novo item em `scripts/items/ItemDefinition.gd` e `scripts/items/ItemCatalog.gd`, adicione o ícone sólido roxo em `scripts/ui/ProceduralHUD.gd` (`_draw_item_icon_filled`) e o efeito em `scripts/physics/Racer2D.gd` / `scripts/core/RaceManager.gd`.
-
-## Renderização Ultra-Realista (Forward+)
-Configurado em `project.godot` e `scenes/Main.tscn`:
-- **Forward+ Renderer**, **MSAA 4x**, **TAA**, **FXAA**, **Anisotropia 16x**
-- **Sombras Direcionais 4096×4096** (filtro Ultra)
-- **Tonemapping ACES**, **SSR**, **SSAO High**, **SSIL High**, **SDFGI**, **HDR Glow/Bloom**, **Volumetric Fog**
-- Shaders customizados em `shaders/` com subsurface translucency, clearcoat molhado e reflexos orgânicos.
-
-## Interface Procedural Minimalista
-- Fonte branca do Google Fonts: **Chakra Petch** (`assets/fonts/`)
-- Painéis escuros **inclinados/isométricos** desenhados proceduralmente em `scripts/ui/ProceduralHUD.gd`
-- **Sem outlines** — estética flat minimalista em **roxo e rosa**
-- Velocímetro no canto inferior esquerdo + barra de estamina **`Tsão`** em **vermelho**
-- Hotbar com **3 slots roxos semi-transparentes** e **ícones roxos preenchidos sem linhas finas**
+## Como executar
+1. Abra o **Godot 4.8** → **Import** → `project.godot`.
+2. Pressione **F5** para jogar.
+*(Backup da versão V1 salvo na tag Git `v1-backup`.)*

@@ -1,58 +1,31 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-uniform vec4 deep_color : source_color = vec4(0.11, 0.045, 0.16, 1.0);
-uniform vec4 ridge_color : source_color = vec4(0.28, 0.09, 0.29, 1.0);
-uniform vec4 sheen_color : source_color = vec4(0.95, 0.28, 0.68, 1.0);
-uniform float flow_speed : hint_range(0.0, 4.0) = 0.65;
-uniform float wetness : hint_range(0.0, 1.0) = 0.85;
-
-varying vec3 world_pos;
-
-float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
-
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform vec4 tint_color : source_color = vec4(1.0, 0.90, 0.93, 1.0);
+uniform vec4 flow_sheen : source_color = vec4(1.0, 0.62, 0.48, 1.0);
+uniform float flow_speed : hint_range(0.0, 4.0) = 0.72;
+uniform float wetness : hint_range(0.0, 1.0) = 0.88;
+uniform float tile_v_scale : hint_range(0.1, 4.0) = 0.65;
 
 void fragment() {
-	vec2 uv = world_pos.xz * 0.16;
-	float flow = noise(uv + vec2(0.0, TIME * flow_speed * 0.35));
-	float fine = noise(uv * 2.7 - vec2(TIME * flow_speed * 0.12, TIME * flow_speed * 0.25));
-	float micro_grid = smoothstep(0.92, 0.98, abs(sin(world_pos.x * 1.1))) + smoothstep(0.92, 0.98, abs(sin(world_pos.z * 1.1)));
-	micro_grid = clamp(micro_grid, 0.0, 1.0);
+	vec2 base_uv = vec2(UV.x, UV.y * tile_v_scale);
+	vec2 flow_uv = vec2(UV.x, UV.y * tile_v_scale * 1.4 - TIME * flow_speed * 0.22);
 
-	float organic = mix(flow, fine, 0.45);
-	vec3 col = mix(deep_color.rgb, ridge_color.rgb, organic);
-	col = mix(col, sheen_color.rgb * 0.45, micro_grid * 0.16);
+	vec3 tex_col = texture(albedo_tex, base_uv).rgb * tint_color.rgb;
+	vec3 n1 = texture(normal_tex, base_uv).rgb;
+	vec3 n2 = texture(normal_tex, flow_uv).rgb;
 
-	ALBEDO = col;
-	METALLIC = 0.12;
-	ROUGHNESS = mix(0.42, 0.11, wetness * (0.4 + 0.6 * organic));
-	SPECULAR = 0.85;
-	CLEARCOAT = wetness * 0.9;
-	CLEARCOAT_ROUGHNESS = 0.12;
+	float shimmer = smoothstep(0.58, 0.92, (n2.r + n2.g) * 0.5) * 0.22;
 
-	// Subtle procedural normal ripples so specular highlights feel wet & alive
-	float h_x = noise(uv * 2.2 + vec2(0.08, TIME * flow_speed * 0.2)) - fine;
-	float h_z = noise(uv * 2.2 + vec2(0.0, 0.08 + TIME * flow_speed * 0.2)) - fine;
-	NORMAL_MAP = normalize(vec3(h_x * 1.6, h_z * 1.6, 1.0)) * 0.5 + 0.5;
-	NORMAL_MAP_DEPTH = 0.38;
-
-	EMISSION = sheen_color.rgb * micro_grid * 0.08 + ridge_color.rgb * organic * 0.06;
+	ALBEDO = mix(tex_col, flow_sheen.rgb, shimmer * 0.35);
+	NORMAL_MAP = mix(n1, n2, 0.32);
+	NORMAL_MAP_DEPTH = 0.85;
+	METALLIC = 0.04;
+	ROUGHNESS = mix(0.32, 0.12, wetness * (0.55 + shimmer * 1.4));
+	SPECULAR = 0.82;
+	CLEARCOAT = wetness * 0.95;
+	CLEARCOAT_ROUGHNESS = 0.10;
+	EMISSION = tex_col * 0.10 + flow_sheen.rgb * shimmer * 0.16;
 }
